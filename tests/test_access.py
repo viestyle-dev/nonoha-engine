@@ -151,6 +151,41 @@ def test_the_list_keeps_hashes_and_one_writer(tmp_path):
     asyncio.run(run())
 
 
+def test_the_day_a_token_is_used_reaches_the_list_and_a_failed_write_is_only_logged(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "access.json"
+    with editing_list(path) as token_list:
+        record, token = token_list.issue("tablet", Level.USE)
+    assert record.last_used is None
+
+    async def settle():
+        """Wait for the writes a use starts in the background (their errors come out here)."""
+        await asyncio.gather(*(asyncio.all_tasks() - {asyncio.current_task()}))
+
+    async def run():
+        access = Access(path, anonymous_level=Level.NONE)
+        access.open()
+        try:
+            assert access.client(token).level is Level.USE
+            await settle()
+            day = TokenList.read(path).tokens[0].last_used
+            assert day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)
+
+            # A write that fails is logged; the use still counts and nothing is raised
+            def refuse(*args, **kwargs):
+                raise OSError("disk full")
+
+            monkeypatch.setattr("nonoha_engine.access.replace_file", refuse)
+            access._list.tokens[0].last_used = "2000-01-01"
+            with caplog.at_level("WARNING", logger="nonoha_engine.access"):
+                assert access.client(token).level is Level.USE
+                await settle()
+            assert "could not be written: disk full" in caplog.text
+        finally:
+            access.close()
+
+    asyncio.run(run())
+
+
 def test_the_anonymous_level_is_the_narrowest(tmp_path):
     path = tmp_path / "access.json"
     with editing_list(path) as token_list:

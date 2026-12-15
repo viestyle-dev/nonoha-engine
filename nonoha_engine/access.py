@@ -41,9 +41,10 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocketException
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, APIWebSocketRoute
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import Response
+from starlette.types import Scope
 from starlette.websockets import WebSocket
 
 from . import env_file
@@ -113,7 +114,7 @@ def resolve_list_path(explicit: str | None, app_id: str | None) -> Path | None:
     if explicit:
         return Path(explicit).expanduser().resolve()
     if app_id:
-        return env_file.resolve(None, app_id).with_name("access.json")
+        return env_file.app_env_path(app_id).with_name("access.json")
     return None
 
 
@@ -265,6 +266,14 @@ class Client:
     rejected: bool = False  # a token was presented that is not known
 
 
+class _ListFile:
+    """The token list's file and its lock: an engine has both, or neither."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.lock = _ListLock(path)
+
+
 class Access:
     """The access of a running engine: who is who, the token list, data links and open connections."""
 
@@ -281,7 +290,7 @@ class Access:
         list can only narrow it). ``full_tokens``: hashes of full tokens the
         launcher fixes; then the list holds use tokens only. ``fallback_id``:
         what identifies this engine's tokens when it has no list (an app id)."""
-        self._path = list_path
+        self._file = _ListFile(list_path) if list_path is not None else None
         self._ceiling = anonymous_level
         self._fixed = {
             h: TokenRecord(id=h.removeprefix("sha256:")[:8], name="built in", hash=h, level=Level.FULL, created="")
@@ -289,7 +298,6 @@ class Access:
         }
         self._readonly = readonly
         self._fallback_id = fallback_id
-        self._lock = _ListLock(list_path) if list_path is not None else None
         self._list = TokenList()
         self._by_hash: dict[str, TokenRecord] = dict(self._fixed)
         self._by_id: dict[str, TokenRecord] = {t.id: t for t in self._fixed.values()}
@@ -301,23 +309,24 @@ class Access:
 
     def open(self):
         """Take the list's lock and read it; AccessError when another engine has it, ValueError for a bad file."""
-        if self._path is None:
+        file = self._file
+        if file is None:
             return
-        if not self._lock.acquire():
-            raise AccessError(409, f"Another engine runs with the token list {self._path}")
+        if not file.lock.acquire():
+            raise AccessError(409, f"Another engine runs with the token list {file.path}")
         try:
-            token_list = TokenList.read(self._path)
+            token_list = TokenList.read(file.path)
             if self._fixed and any(t.level is Level.FULL for t in token_list.tokens):
-                raise ValueError(f"The token list {self._path} holds full tokens, which this program does not take")
+                raise ValueError(f"The token list {file.path} holds full tokens, which this program does not take")
         except Exception:
-            self._lock.release()
+            file.lock.release()
             raise
         self._list = token_list
         self._index()
 
     def close(self):
-        if self._lock is not None:
-            self._lock.release()
+        if self._file is not None:
+            self._file.lock.release()
 
     def _index(self):
         self._by_hash = {**self._fixed, **{t.hash: t for t in self._list.tokens}}
@@ -332,7 +341,7 @@ class Access:
     @property
     def id(self) -> str | None:
         """What identifies this engine's tokens to a client (the list's id, else the fallback)."""
-        return self._list.id if self._path is not None else self._fallback_id
+        return self._list.id if self._file is not None else self._fallback_id
 
     def client(self, token: str | None) -> Client:
         anonymous = self.anonymous_level
@@ -354,30 +363,33 @@ class Access:
     def _touch(self, record: TokenRecord):
         """Note the day a token was used: the list is written at most once a day per token."""
         today = _today()
-        if record.last_used == today or record.hash in self._fixed or self._readonly or self._path is None:
+        file = self._file
+        if record.last_used == today or record.hash in self._fixed or self._readonly or file is None:
             return
         record.last_used = today
         try:
-            asyncio.get_running_loop().create_task(self._save_quietly())
+            asyncio.get_running_loop().create_task(self._save_quietly(file))
         except RuntimeError:
             pass  # no loop (a direct call): the next write keeps it
 
     # -- changes (full clients) --
 
-    def _require_changes(self):
+    def _require_changes(self) -> _ListFile:
+        """The list's file, for a change; AccessError when this engine's tokens cannot be changed."""
         if self._readonly:
             raise AccessError(409, "The engine is read-only: its tokens cannot be changed")
-        if self._path is None:
+        if self._file is None:
             raise AccessError(409, "This engine has no token list (start it with --access-file)")
+        return self._file
 
     async def issue(self, name: str, level: Level) -> tuple[TokenRecord, str]:
-        self._require_changes()
+        file = self._require_changes()
         if level is Level.FULL and self._fixed:
             raise AccessError(403, "This program takes the full tokens it was built with only")
         async with self._write_lock:
             record, token = self._list.issue(name, level)
             try:
-                await asyncio.to_thread(replace_file, self._path, self._list.encode(), private=True)
+                await asyncio.to_thread(replace_file, file.path, self._list.encode(), private=True)
             except Exception:
                 self._list.tokens.remove(record)
                 raise
@@ -385,13 +397,13 @@ class Access:
         return record, token
 
     async def revoke(self, token_id: str) -> bool:
-        self._require_changes()
+        file = self._require_changes()
         async with self._write_lock:
             record = self._list.revoke(token_id)
             if record is None:
                 return False
             try:
-                await asyncio.to_thread(replace_file, self._path, self._list.encode(), private=True)
+                await asyncio.to_thread(replace_file, file.path, self._list.encode(), private=True)
             except Exception:
                 self._list.tokens.append(record)
                 raise
@@ -400,12 +412,12 @@ class Access:
         return True
 
     async def set_anonymous_level(self, level: Level):
-        self._require_changes()
+        file = self._require_changes()
         async with self._write_lock:
             earlier = self._list.anonymous_level
             self._list.anonymous_level = level
             try:
-                await asyncio.to_thread(replace_file, self._path, self._list.encode(), private=True)
+                await asyncio.to_thread(replace_file, file.path, self._list.encode(), private=True)
             except Exception:
                 self._list.anonymous_level = earlier
                 raise
@@ -415,10 +427,10 @@ class Access:
     def tokens(self) -> list[dict]:
         return [t.public() for t in self._list.tokens]
 
-    async def _save_quietly(self):
+    async def _save_quietly(self, file: _ListFile):
         async with self._write_lock:
             try:
-                await asyncio.to_thread(replace_file, self._path, self._list.encode(), private=True)
+                await asyncio.to_thread(replace_file, file.path, self._list.encode(), private=True)
             except OSError as e:
                 logger.warning(f"The token list could not be written: {e}")
 
@@ -493,7 +505,7 @@ async def _close(websocket: Any):
 # -- what a request presents ---------------------------------------------------------
 
 
-def offered_subprotocols(scope: dict) -> list[str]:
+def offered_subprotocols(scope: Scope) -> list[str]:
     """The subprotocols a WebSocket handshake offers, split by hand (some servers hand the raw header)."""
     offered: list[str] = []
     for key, value in scope.get("headers", ()):
@@ -502,7 +514,7 @@ def offered_subprotocols(scope: dict) -> list[str]:
     return offered
 
 
-def presented_token(scope: dict) -> str | None:
+def presented_token(scope: Scope) -> str | None:
     """The token a request presents: the Authorization header, else a WebSocket's token subprotocol."""
     for key, value in scope.get("headers", ()):
         if key == b"authorization":
@@ -545,7 +557,8 @@ def route_check(access: Access, is_visible: Callable[[str], bool], levels: dict[
         method = "WS" if connection.scope["type"] == "websocket" else connection.scope["method"]
         if method == "HEAD":
             method = "GET"
-        needed = levels.get((method, getattr(route, "path", "")), Level.FULL)
+        path = route.path if isinstance(route, (APIRoute, APIWebSocketRoute)) else ""  # (the scope is untyped)
+        needed = levels.get((method, path), Level.FULL)
         if client.level < needed:
             if client.rejected:
                 _refuse(connection, 401, "token", "The token is not known (revoked?)", 'Bearer error="invalid_token"')

@@ -175,7 +175,12 @@ def resolve(explicit: str | None, app_id: str | None) -> Path | None:
     if explicit:
         return Path(explicit).expanduser().resolve()
     if app_id:
-        if not APP_ID.fullmatch(app_id) or app_id in (".", ".."):
-            raise ValueError(f"Invalid app_id {app_id!r}: use letters, digits, '.', '_' and '-'")
-        return per_user_dir() / app_id / ".env"
+        return app_env_path(app_id)
     return None
+
+
+def app_env_path(app_id: str) -> Path:
+    """``<per-user dir>/<app_id>/.env``; ValueError for an app_id that is not a plain name."""
+    if not APP_ID.fullmatch(app_id) or app_id in (".", ".."):
+        raise ValueError(f"Invalid app_id {app_id!r}: use letters, digits, '.', '_' and '-'")
+    return per_user_dir() / app_id / ".env"
