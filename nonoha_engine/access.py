@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocketException
-from fastapi.routing import APIRoute, APIWebSocketRoute
+from fastapi.routing import APIRoute
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import Response
 from starlette.types import Scope
@@ -544,21 +544,21 @@ def route_check(access: Access, is_visible: Callable[[str], bool], levels: dict[
     """The check of every route of the API: the level the route needs, and hidden graphs.
 
     ``levels``: (method, route path) -> level; "WS" for WebSocket routes. A
-    route that is not in it needs ``full``. Runs after routing, so the
-    route is not matched twice (``checked_router`` puts it on every route).
+    route that is not in it needs ``full``. ``checked_router`` puts it on
+    every route and hands it the route's path in the router (the paths of
+    ``levels``, also when an app includes the router with a prefix), so the
+    route is not matched twice and its path is not looked for in the request.
     """
 
-    def check(connection: HTTPConnection):
+    def check(connection: HTTPConnection, route_path: str):
         client = access.client_of(connection)
         connection.state.client = client
         if client.level is Level.FULL:
             return
-        route = connection.scope.get("route")
         method = "WS" if connection.scope["type"] == "websocket" else connection.scope["method"]
         if method == "HEAD":
             method = "GET"
-        path = route.path if isinstance(route, (APIRoute, APIWebSocketRoute)) else ""  # (the scope is untyped)
-        needed = levels.get((method, path), Level.FULL)
+        needed = levels.get((method, route_path), Level.FULL)
         if client.level < needed:
             if client.rejected:
                 _refuse(connection, 401, "token", "The token is not known (revoked?)", 'Bearer error="invalid_token"')
@@ -572,34 +572,47 @@ def route_check(access: Access, is_visible: Callable[[str], bool], levels: dict[
     return check
 
 
-def checked_router(check: Callable[[HTTPConnection], None], **router_args) -> APIRouter:
-    """An APIRouter whose every route runs ``check`` first: an HTTP route
-    before its handler, a WebSocket route once, as it connects (a dependency
-    of the route, which an app that includes the router keeps).
+def checked_router(check: Callable[[HTTPConnection, str], None], **router_args) -> APIRouter:
+    """An APIRouter whose every route runs ``check`` first, with the route's
+    path: an HTTP route before its handler, a WebSocket route once, as it
+    connects (a dependency of the route).
+
+    The path is the route's path in this router (with the router's prefix),
+    taken as the route is added. An app that includes the router, with a
+    prefix or not, keeps it: the HTTP route's class and the WebSocket
+    route's dependency go with the route. A route class given to
+    ``add_api_route`` is not taken (each route gets its own).
 
     Not a dependency of every route: FastAPI would solve it on every request.
     """
 
-    class CheckedRoute(APIRoute):
-        def get_route_handler(self):
-            handler = super().get_route_handler()
-
-            async def checked(request: Request) -> Response:
-                check(request)
-                return await handler(request)
-
-            return checked
-
-    async def check_connection(websocket: WebSocket):
-        check(websocket)
-
     class CheckedRouter(APIRouter):
+        def add_api_route(self, path, endpoint, **route_args):
+            route_path = self.prefix + path
+
+            class CheckedRoute(APIRoute):
+                def get_route_handler(self):
+                    handler = super().get_route_handler()
+
+                    async def checked(request: Request) -> Response:
+                        check(request, route_path)
+                        return await handler(request)
+
+                    return checked
+
+            super().add_api_route(path, endpoint, **route_args, route_class_override=CheckedRoute)
+
         def add_api_websocket_route(self, path, endpoint, name=None, *, dependencies=None):
+            route_path = self.prefix + path
+
+            async def check_connection(websocket: WebSocket):
+                check(websocket, route_path)
+
             super().add_api_websocket_route(
                 path, endpoint, name, dependencies=[Depends(check_connection), *(dependencies or ())]
             )
 
-    return CheckedRouter(route_class=CheckedRoute, **router_args)
+    return CheckedRouter(**router_args)
 
 
 def _refuse(connection: HTTPConnection, status: int, reason: str, message: str, authenticate: str | None = None):
