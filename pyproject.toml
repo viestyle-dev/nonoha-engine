@@ -43,6 +43,13 @@ packages = ["nonoha_engine"]
 nonoha-core = { path = "./packages/nonoha-core" }
 sci-nodes = { path = "./packages/sci-nodes" }
 
+[tool.pyright]
+include                           = ["nonoha_engine"]
+typeCheckingMode                  = "standard"
+pythonVersion                     = "3.11"
+enableTypeIgnoreComments          = false
+reportUnnecessaryTypeIgnoreComment = "error"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # A text open() without an encoding uses the locale's on Windows (Python
