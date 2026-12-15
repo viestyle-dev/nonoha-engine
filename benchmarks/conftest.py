@@ -30,7 +30,7 @@ def _build_app_sync() -> tuple[FastAPI, NodeFlow]:
     runtime_config = RuntimeConfig(auto_set_process_priority=False)
 
     # Register core + engine nodes only (no plugins)
-    _register_all_nodes(node_registry, plugin_host, runtime_config)
+    _register_all_nodes(node_registry, node_flow, plugin_host, runtime_config)
 
     # Load benchmark VNF
     loop = asyncio.new_event_loop()

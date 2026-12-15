@@ -21,25 +21,14 @@ from .node import (
     BaseNode,
     NodeGraphPersist,
 )
+from nonoha_core.node import BaseNodeGraph
+
 from .data_storage import DataStorage
 from .graph_files import NAME, GraphCipher, GraphFiles
 from ..files import replace_file
 from .models.file_model import NodeFlowModel, NodeGraphModel
 
 logger = logging.getLogger(__name__)
-
-
-class NodeFactory:
-    def __init__(self, type_name: str, make_function: Callable[[str], BaseNode]):
-        self._make_function = make_function
-        self._type_name = type_name
-
-    @property
-    def type_name(self):
-        return self._type_name
-
-    def make_node(self, name: str) -> BaseNode:
-        return self._make_function(name)
 
 
 class GraphOperationError(Exception):
@@ -105,7 +94,7 @@ class NodeFlow(BaseNodeFlow[NodeGraph]):
     def __init__(self, node_registry: NodeRegistry, cipher: GraphCipher | None = None):
         super().__init__()
         self._operation_lock = asyncio.Lock()
-        self._stopping: set[str] = set()  # graphs taken out of the flow whose end is waited for
+        self._stopping: dict[str, NodeGraph] = {}  # graphs taken out of the flow whose end is waited for
         self._is_shut_down = False  # no operation is taken any more
         self._node_registry = node_registry
         # The flow's key: given, every graph file is read and written encrypted, and only so
@@ -421,6 +410,15 @@ class NodeFlow(BaseNodeFlow[NodeGraph]):
 
     # -- the state of the flow -------------------------------------------------------
 
+    def data_storage_of(self, graph: BaseNodeGraph) -> DataStorage | None:
+        """The data folder of ``graph`` while it is one of this flow's graphs, running or ending
+        (a node may still write while its graph's nodes are finalized); None for any other graph
+        (one still being built, one of another flow, one without a folder)."""
+        for own in (self.get_graph(graph.name), self._stopping.get(graph.name)):
+            if own is not None and own is graph:
+                return own.data_storage
+        return None
+
     def subscribe_status(self, key: int, callback: Callable[[], None]):
         """Register a callback fired after each operation on a graph or the startup list."""
         self._status_callbacks[key] = callback
@@ -556,7 +554,7 @@ class NodeFlow(BaseNodeFlow[NodeGraph]):
         is out of the flow then, but what its nodes held may not be free.
         """
         name = graph.name
-        self._stopping.add(name)
+        self._stopping[name] = graph
         try:
             self.remove_graph(name)
             graph.close_endpoints()
@@ -569,7 +567,7 @@ class NodeFlow(BaseNodeFlow[NodeGraph]):
         except Exception as e:
             raise GraphOperationError(500, f"Graph {name!r} was stopped but has not ended", [_reason(e)]) from e
         finally:
-            self._stopping.remove(name)
+            del self._stopping[name]
 
     async def stop_graph(self, name: str):
         """Stop a running graph and wait until it has ended. Its definition and the startup list stay as they are.

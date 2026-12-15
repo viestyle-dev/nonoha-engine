@@ -8,7 +8,10 @@ import time
 import numpy as np
 
 import nonoha_core.nodes
+from nonoha_core.data_type import DataType, PortValueType
+from nonoha_core.node import BaseNode
 from nonoha_core.node_registry import NodeRegistry
+from nonoha_core.port import StaticTypeOutputPort
 
 from nonoha_engine.node_flow.node_flow import NodeFlow
 from nonoha_engine.node_flow.nodes import data_nodes, flow_nodes
@@ -55,10 +58,11 @@ def text(value):
 def make_flow() -> NodeFlow:
     registry = NodeRegistry()
     nonoha_core.nodes.register_nodes(registry)
-    registry.register_node("GraphControl", flow_nodes.GraphControlNode)
-    registry.register_node("DataFileWrite", data_nodes.DataFileWriteNode)
-    registry.register_node("DataFileRead", data_nodes.DataFileReadNode)
-    return NodeFlow(registry)
+    flow = NodeFlow(registry)
+    registry.register_node("GraphControl", lambda name: flow_nodes.GraphControlNode(name, flow))
+    registry.register_node("DataFileWrite", lambda name: data_nodes.DataFileWriteNode(name, flow.data_storage_of))
+    registry.register_node("DataFileRead", lambda name: data_nodes.DataFileReadNode(name, flow.data_storage_of))
+    return flow
 
 
 def collect(graph, port):
@@ -202,3 +206,60 @@ def test_a_node_loaded_before_other_graphs_hears_the_state_after_the_start(tmp_p
     told = asyncio.run(go())
     # Not the state it saw when it was activated ('source' still to come, loading true)
     assert told["loading"] is False and {g["name"]: g["state"] for g in told["graphs"]} == {"control": "running", "source": "running"}
+
+
+class LastWord(BaseNode):
+    """Sends a text when it is finalized (a node that says something as its graph ends)."""
+
+    def __init__(self, name: str):
+        super().__init__(name, "LastWord")
+        self._out = StaticTypeOutputPort("out", [PortValueType(DataType.String)])
+        self.outputs["out"] = self._out
+
+    def finalize(self):
+        self._out.dispatch(text("bye"))
+
+
+# last: 'Last' is finalized before 'Write' (the nodes' order), and what it sends then is written
+LAST_WORD = {
+    "properties": {},
+    "nodes": {
+        "Last": {"type": "LastWord", "properties": {}},
+        "Write": {"type": "DataFileWrite", "properties": {"folder": "", "mode": "replace"}},
+    },
+    "inputs": {"path": {"types": ["str"]}},
+    "outputs": {"error": {"types": ["str"]}},
+    "edges": [
+        {"source": ".path", "target": "Write.path"},
+        {"source": "Last.out", "target": "Write.text"},
+        {"source": "Write.error", "target": ".error"},
+    ],
+}
+
+
+def test_a_text_sent_while_the_graph_ends_is_written(tmp_path):
+    """A graph has its data folder until its nodes have been finalized: stopped, or replaced by a definition."""
+    async def go():
+        vnf = write_vnf(tmp_path, ["last"], {"last": LAST_WORD})
+        flow = make_flow()
+        flow.node_registry.register_node("LastWord", LastWord)
+        await flow.load_node_flow_from_path(vnf)
+        files = lambda name: [p for p in vnf.rglob(name) if p.is_file()]  # noqa: E731
+
+        graph = flow.get_graph("last")
+        errors = collect(graph, "error")
+        graph.inputs["path"].dispatch(text("stopped.txt"))
+        await flow.stop_graph("last")
+        await until(lambda: files("stopped.txt") or errors)
+        assert errors == [] and files("stopped.txt")[0].read_text(encoding="utf-8") == "bye"
+
+        await flow.start_graph("last")
+        graph = flow.get_graph("last")
+        errors = collect(graph, "error")
+        graph.inputs["path"].dispatch(text("replaced.txt"))
+        await flow.put_graph_definition("last", LAST_WORD, base_revision=flow.revision_of("last"))
+        await until(lambda: files("replaced.txt") or errors)
+        assert errors == [] and files("replaced.txt")[0].read_text(encoding="utf-8") == "bye"
+        await flow.shut_down()
+
+    asyncio.run(go())

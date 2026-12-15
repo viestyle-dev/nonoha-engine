@@ -13,17 +13,23 @@ import asyncio
 import logging
 import os
 import pathlib
+from collections.abc import Callable
 
 import numpy as np
 
 from nonoha_core.data_type import DataType, PortValueType, PropertyDataType
-from nonoha_core.node import BaseNode, NodeDoc
+from nonoha_core.node import BaseNode, BaseNodeGraph, NodeDoc
 from nonoha_core.port import PortValue, StaticTypeInputPort, StaticTypeOutputPort
+
+from ..data_storage import DataStorage
 
 logger = logging.getLogger(__name__)
 
 STR = PortValueType(DataType.String)
 MODES = ("replace", "append")
+
+# Answers a graph with its data folder (None: it has none here). The engine gives it to the node it makes.
+DataStorageOf = Callable[[BaseNodeGraph], DataStorage | None]
 
 
 def _text(value: str) -> list:
@@ -33,7 +39,8 @@ def _text(value: str) -> list:
 class _DataFileNode(BaseNode):
     """One folder of the data folder, and requests done one after the other off the loop."""
 
-    def _init_file_node(self):
+    def _init_file_node(self, data_storage_of: DataStorageOf):
+        self._data_storage_of = data_storage_of
         self._path = ""
         self._loop: asyncio.AbstractEventLoop | None = None
         self._last: asyncio.Task | None = None
@@ -51,7 +58,7 @@ class _DataFileNode(BaseNode):
     def _target(self, writable: bool) -> tuple[pathlib.Path, str]:
         """The file the current path names, and that path from the data folder; raises ValueError."""
         graph = self.parent_graph
-        storage = getattr(graph, "data_storage", None)
+        storage = self._data_storage_of(graph) if graph is not None else None
         if storage is None:
             raise ValueError("the graph has no data folder")
         folder = str(self.properties["folder"]).strip("/")
@@ -94,16 +101,17 @@ class _DataFileNode(BaseNode):
         self._last = self._loop.create_task(run())
 
     def set_properties(self, properties: dict[str, PropertyDataType]):
-        for key, desc in self.PROPERTIES.items():
-            if key in properties:
-                value = type(desc["default_value"])(properties[key])
-                if key == "folder" and (".." in value.split("/") or value.startswith("/")):
-                    raise ValueError("folder must be a folder inside the data folder")
-                if key == "mode" and value not in MODES:
-                    raise ValueError(f"mode must be one of {MODES}")
-                self.properties[key] = value
+        if "folder" in properties:
+            folder = str(properties["folder"])
+            if ".." in folder.split("/") or folder.startswith("/"):
+                raise ValueError("folder must be a folder inside the data folder")
+            self.properties["folder"] = folder
+        self._set_own_properties(properties)
         if self.parent_graph is not None:
             self.parent_graph.notify_node_updated(self)
+
+    def _set_own_properties(self, properties: dict[str, PropertyDataType]) -> None:
+        """The properties a node has besides ``folder``, each with its own type."""
 
 
 class DataFileWriteNode(_DataFileNode):
@@ -126,14 +134,21 @@ class DataFileWriteNode(_DataFileNode):
             outputs={"written": "The file's path from the data folder, after each write", "error": "Why a text was not written"},
         )
 
+    def _set_own_properties(self, properties: dict[str, PropertyDataType]) -> None:
+        if "mode" in properties:
+            mode = str(properties["mode"])
+            if mode not in MODES:
+                raise ValueError(f"mode must be one of {MODES}")
+            self.properties["mode"] = mode
+
     PROPERTIES = {
         "folder": {"description": "The folder of the data folder the node writes in; empty = the data folder itself", "data_type": "str", "default_value": "files"},
         "mode": {"description": "'replace' the file or 'append' to it", "data_type": "str", "default_value": "replace"},
     }
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, data_storage_of: DataStorageOf):
         super().__init__(name, "DataFileWrite")
-        self._init_file_node()
+        self._init_file_node(data_storage_of)
         for port_name, callback in (("path", self._on_path), ("text", self._on_text)):
             port = StaticTypeInputPort(port_name, [STR])
             port.subscribe(id(self), callback)
@@ -183,14 +198,18 @@ class DataFileReadNode(_DataFileNode):
             outputs={"text": "The file's content", "error": "Why a file was not read"},
         )
 
+    def _set_own_properties(self, properties: dict[str, PropertyDataType]) -> None:
+        if "max_bytes" in properties:
+            self.properties["max_bytes"] = int(properties["max_bytes"])
+
     PROPERTIES = {
         "folder": {"description": "The folder of the data folder the node reads in; empty = the data folder itself", "data_type": "str", "default_value": "files"},
         "max_bytes": {"description": "The largest file that is read", "data_type": "i32", "default_value": 1_000_000},
     }
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, data_storage_of: DataStorageOf):
         super().__init__(name, "DataFileRead")
-        self._init_file_node()
+        self._init_file_node(data_storage_of)
         port = StaticTypeInputPort("path", [STR])
         port.subscribe(id(self), self._on_read)
         self.inputs["path"] = port

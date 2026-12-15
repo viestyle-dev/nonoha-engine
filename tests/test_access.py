@@ -591,8 +591,8 @@ def test_graph_control_in_a_visible_graph_does_not_read_a_hidden_one(tmp_path):
     async def run():
         registry = NodeRegistry()
         nonoha_core.nodes.register_nodes(registry)
-        registry.register_node("GraphControl", flow_nodes.GraphControlNode)
         flow = NodeFlow(registry)
+        registry.register_node("GraphControl", lambda name: flow_nodes.GraphControlNode(name, flow))
         try:
             await flow.load_node_flow_from_path(vnf)
             answers = {}
