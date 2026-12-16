@@ -114,12 +114,14 @@ class Outbox:
                     await self._ready.wait()
                     continue
                 item = items.popleft()
-                if isinstance(item, str):
+                if type(item) is str:
                     item = self._latest.pop(item)
-                if isinstance(item, dict):
+                if type(item) is dict:
                     await websocket.send_text(json.dumps(item, separators=(",", ":"), default=_json_default))
-                else:
+                elif type(item) is bytearray:
                     await websocket.send_bytes(item)  # pyright: ignore[reportArgumentType]  (a sample frame, a bytearray: starlette declares bytes; sent as it is, not copied)
+                else:
+                    raise TypeError(f"outbox item of type {type(item).__name__}")
         except asyncio.CancelledError:
             pass
         except Exception as e:  # connection gone; the receive loop ends the session
