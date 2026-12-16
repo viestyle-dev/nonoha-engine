@@ -14,14 +14,14 @@ from nonoha_core.node_registry import NodeRegistry
 logger = logging.getLogger(__name__)
 
 
-class _Ports(NamedTuple):
+class _PluginFunctions(NamedTuple):
     """What a plugin module offers (docs/plugin-system: register_nodes is required, finalize is optional)."""
 
     register_nodes: Optional[Callable[[NodeRegistry], None]]
     finalize: Optional[Callable[[], Any]]
 
 
-def _ports(module: ModuleType) -> _Ports:
+def _plugin_functions(module: ModuleType) -> _PluginFunctions:
     """The one place a plugin's functions are read by name: the plugin is
     outside code (a module executed at run time, which has no static type),
     so its functions are taken here, once, and typed. ``vars(module)`` would
@@ -29,7 +29,7 @@ def _ports(module: ModuleType) -> _Ports:
     562), and ``isinstance`` with a runtime-checkable Protocol narrows the
     module to a type it was never declared as (and misses them too from
     Python 3.12)."""
-    return _Ports(getattr(module, "register_nodes", None), getattr(module, "finalize", None))
+    return _PluginFunctions(getattr(module, "register_nodes", None), getattr(module, "finalize", None))
 
 
 def _package_static_dir(module: ModuleType) -> Optional[Path]:
@@ -198,12 +198,12 @@ class PluginHost:
             plugin_name = module.__name__
 
             # Call register_nodes function if it exists
-            ports = _ports(module)
-            if ports.register_nodes is not None:
-                ports.register_nodes(registry)
+            plugin_functions = _plugin_functions(module)
+            if plugin_functions.register_nodes is not None:
+                plugin_functions.register_nodes(registry)
 
                 # Store loaded plugin for lifecycle management
-                self._loaded_plugins[plugin_name] = ports.finalize
+                self._loaded_plugins[plugin_name] = plugin_functions.finalize
 
                 plugin_id = plugin_name.split(".")[0]
                 static_dir = _package_static_dir(module)
@@ -277,17 +277,17 @@ class PluginHost:
             spec.loader.exec_module(module)
 
             # Call register_nodes function
-            ports = _ports(module)
-            if ports.register_nodes is None:
+            plugin_functions = _plugin_functions(module)
+            if plugin_functions.register_nodes is None:
                 logger.warning(
                     f"register_nodes function not found in plugin: {plugin_name}"
                 )
                 return
 
-            ports.register_nodes(registry)
+            plugin_functions.register_nodes(registry)
 
             # Store loaded plugin for lifecycle management
-            self._loaded_plugins[plugin_name] = ports.finalize
+            self._loaded_plugins[plugin_name] = plugin_functions.finalize
             self._record(
                 module_folder_name,
                 plugin_name,
