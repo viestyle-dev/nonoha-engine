@@ -95,8 +95,8 @@ import numpy as np
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 ```
 
 ### Step 2: Define Your Node Class

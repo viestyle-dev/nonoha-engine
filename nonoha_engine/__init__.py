@@ -211,11 +211,16 @@ def _plugins_path(args, runtime_config: RuntimeConfig) -> pathlib.Path | None:
 
 def _register_all_nodes(
     node_registry: NodeRegistry,
+    node_flow: nonoha_engine.node_flow.node_flow.NodeFlow,
     plugin_host: PluginHost,
     runtime_config: RuntimeConfig,
     plugins_path: pathlib.Path | None = None,
 ):
-    """Register all nodes: core, engine, builtin plugins, dynamic plugins."""
+    """Register all nodes: core, engine, builtin plugins, dynamic plugins.
+
+    The nodes that work on the flow or on a graph's data folder are made with
+    ``node_flow``: the engine hands them what they need when it makes them.
+    """
     # === Core Nodes ===
     nonoha_core.nodes.register_nodes(node_registry)
 
@@ -227,10 +232,10 @@ def _register_all_nodes(
     sci_nodes.register_nodes(node_registry)
 
     node_registry.register_node("PortValuesSend", graph_nodes.PortValuesSendNode)
-    node_registry.register_node("GraphControl", flow_nodes.GraphControlNode)
+    node_registry.register_node("GraphControl", lambda name: flow_nodes.GraphControlNode(name, node_flow))
 
-    node_registry.register_node("DataFileWrite", data_nodes.DataFileWriteNode)
-    node_registry.register_node("DataFileRead", data_nodes.DataFileReadNode)
+    node_registry.register_node("DataFileWrite", lambda name: data_nodes.DataFileWriteNode(name, node_flow.data_storage_of))
+    node_registry.register_node("DataFileRead", lambda name: data_nodes.DataFileReadNode(name, node_flow.data_storage_of))
 
     node_registry.register_node("Record", record_nodes.RecordNode)
     node_registry.register_node("Replay", record_nodes.ReplayNode)
@@ -264,7 +269,7 @@ async def _generate_app(
     access: Access | None = None,
 ) -> tuple[FastAPI, bool, bool]:  # Returns app, has_editor_html, has_app_html
 
-    _register_all_nodes(node_registry, plugin_host, runtime_config, plugins_path)
+    _register_all_nodes(node_registry, node_flow_instance, plugin_host, runtime_config, plugins_path)
 
     await node_flow_instance.load_node_flow_from_path(vnf_file_path, continue_on_graph_error)
 
@@ -421,7 +426,9 @@ async def command_catalog(runtime_config: RuntimeConfig, args):
     node_registry = NodeRegistry()
     plugin_host = PluginHost()
 
-    _register_all_nodes(node_registry, plugin_host, runtime_config, _plugins_path(args, runtime_config))
+    # The catalog has the flow's nodes too: they are made for a flow (this one loads nothing)
+    node_flow = nonoha_engine.node_flow.node_flow.NodeFlow(node_registry)
+    _register_all_nodes(node_registry, node_flow, plugin_host, runtime_config, _plugins_path(args, runtime_config))
 
     # Same shape as GET /node-flow/catalog/nodes
     catalog = build_catalog(node_registry)

@@ -22,7 +22,7 @@ def test_load_benchmark_vnf(benchmark):
         node_flow = NodeFlow(node_registry)
         plugin_host = PluginHost()
         runtime_config = RuntimeConfig(auto_set_process_priority=False)
-        _register_all_nodes(node_registry, plugin_host, runtime_config)
+        _register_all_nodes(node_registry, node_flow, plugin_host, runtime_config)
 
         loop = asyncio.new_event_loop()
         loop.run_until_complete(node_flow.load_node_flow_from_path(BENCHMARK_VNF))

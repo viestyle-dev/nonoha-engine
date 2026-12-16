@@ -27,7 +27,7 @@ from nonoha_core.data_type import DataType, PortValueType
 from nonoha_core.node import BaseNode, NodeDoc
 from nonoha_core.port import PortValue, StaticTypeInputPort, StaticTypeOutputPort
 
-from ..node_flow import GraphOperationError
+from ..node_flow import GraphOperationError, NodeFlow
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +87,7 @@ class GraphControlNode(BaseNode):
             },
         )
 
-    def __init__(self, name: str):
+    def __init__(self, name: str, flow: NodeFlow):
         super().__init__(name, "GraphControl")
         for port_name, vtype, callback in (
             ("get", STR, lambda values: self._get(_request(values, "graph"))),
@@ -107,25 +107,16 @@ class GraphControlNode(BaseNode):
         self.outputs["definition"] = self._out_definition
         self.outputs["result"] = self._out_result
         self._loop: asyncio.AbstractEventLoop | None = None
-        self._flow = None
+        self._flow = flow  # the flow the node asks: given when the node is made, the same for as long as it lives
         self._turn = asyncio.Lock()  # this node's requests: one at a time, in the order asked
-
-    def _node_flow(self):
-        graph = self.parent_graph
-        flow = graph.parent_flow if graph is not None else None
-        return flow if hasattr(flow, "put_graph_definition") else None
 
     def activate(self):
         self._loop = asyncio.get_running_loop()
-        self._flow = self._node_flow()
-        if self._flow is not None:
-            self._flow.subscribe_status(id(self), self._on_status)
-            self._send_flow()  # with each graph's last operation: the loader commits it
+        self._flow.subscribe_status(id(self), self._on_status)
+        self._send_flow()  # with each graph's last operation: the loader commits it
 
     def finalize(self):
-        if self._flow is not None:
-            self._flow.unsubscribe_status(id(self))
-            self._flow = None
+        self._flow.unsubscribe_status(id(self))
         self._loop = None
 
     def _in_hidden_graph(self) -> bool:
@@ -137,8 +128,8 @@ class GraphControlNode(BaseNode):
             raise GraphOperationError(403, f"Graph {graph_name!r} is hidden: a node of a visible graph does not reach inside it")
 
     def _send_flow(self):
-        if self._flow is None:
-            return
+        if self._loop is None:
+            return  # not running
         status = self._flow.status()
         if not self._in_hidden_graph():
             status["graphs"] = [
@@ -158,7 +149,7 @@ class GraphControlNode(BaseNode):
         flow = self._flow
         graph_name = str((request or {}).get("graph") or "")
         try:
-            if flow is None:
+            if self._loop is None:
                 raise GraphOperationError(409, "the flow cannot be read here")
             self._require_reach(graph_name)
             self._out_definition.dispatch(_text({"id": (request or {}).get("id", ""), **flow.graph_definition(graph_name)}))
@@ -172,7 +163,7 @@ class GraphControlNode(BaseNode):
         if request is None:
             self._out_result.dispatch(_text({"id": "", "operation": operation, "graph": "", "ok": False, "status": 422, "error": "not a request"}))
             return
-        if self._loop is None or self._flow is None:
+        if self._loop is None:
             self._out_result.dispatch(_text({"id": request.get("id", ""), "operation": operation, "graph": "", "ok": False, "status": 409, "error": "the flow cannot be controlled here"}))
             return
         # After this dispatch has ended: the graph that asks may be the one that changes
@@ -183,7 +174,7 @@ class GraphControlNode(BaseNode):
     async def _run(self, operation: str, request: dict):
         async with self._turn:
             flow = self._flow
-            if flow is None:
+            if self._loop is None:
                 return  # the node's graph stopped before its turn
             graph_name = str(request.get("graph") or "")
             result = {"id": request.get("id", ""), "operation": operation, "graph": graph_name, "ok": True, "status": 200}

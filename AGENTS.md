@@ -675,6 +675,20 @@ GraphLoaded and GraphPropertiesChanged are implemented in `nonoha-core`
 `register_nodes()`; the WebSocket-based PortValuesSend node and GraphControl
 are engine-side.
 
+An engine-side node that works on the flow (GraphControl) or on a graph's
+data folder (DataFileWrite, DataFileRead) is given what it works on when the
+engine makes it. `_register_all_nodes()` registers such a type with a
+function that holds the flow:
+
+```python
+node_registry.register_node("GraphControl", lambda name: flow_nodes.GraphControlNode(name, node_flow))
+node_registry.register_node("DataFileWrite", lambda name: data_nodes.DataFileWriteNode(name, node_flow.data_storage_of))
+```
+
+The node keeps what it was given for as long as it lives. It does not look
+for the flow through `parent_graph.parent_flow`, and it does not ask an
+object whether it has an attribute of some name (`docs/engine-nodes.md`).
+
 ### Changing graphs while the engine runs
 
 While the engine runs, it is the only writer of `flow.json` and of the graph
@@ -829,6 +843,7 @@ DELETE /node-flow/graphs/{graph}/edges/{edge}        # Disconnect
 | `docs/plugin-system/development-guide.md` | Step-by-step plugin tutorial |
 | `docs/plugin-system/api-reference.md` | Plugin API reference |
 | `docs/api-reference.md` | Engine REST API |
+| `docs/engine-nodes.md` | Engine-side nodes: what they are given when they are made |
 | `packages/nonoha-core/docs/port-system-specification.md` | Port system, batch dimensions, dispatch |
 | `packages/nonoha-core/docs/nodegraph-architecture.md` | Core architecture |
 | `packages/nonoha-core/docs/adding-node-properties.md` | Property system patterns |

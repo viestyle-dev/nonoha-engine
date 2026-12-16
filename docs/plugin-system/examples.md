@@ -43,8 +43,8 @@ import numpy as np
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class MathOperationBase(BaseNode):
     """Base class for binary math operations."""
@@ -161,8 +161,8 @@ from typing import ClassVar
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class StringFormatterNode(BaseNode):
     """Formats strings with a template."""
@@ -260,8 +260,8 @@ from scipy import signal
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class LowPassFilterNode(BaseNode):
     """Butterworth low-pass filter."""
@@ -395,8 +395,8 @@ from typing import ClassVar
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class MovingAverageNode(BaseNode):
     """Calculates moving average over a window."""
@@ -509,8 +509,8 @@ from datetime import datetime
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class TemperatureSensorNode(BaseNode):
     """Simulates temperature sensor readings."""
@@ -690,8 +690,8 @@ from sklearn.ensemble import RandomForestClassifier
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class MLClassifierNode(BaseNode):
     """Real-time ML classification node."""
@@ -830,8 +830,8 @@ import websockets
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class WebSocketStreamNode(BaseNode):
     """Bidirectional WebSocket stream processor."""
@@ -1005,8 +1005,8 @@ from enum import Enum
 from nonoha_core.node import BaseNode
 from nonoha_core.port import StaticTypeInputPort, StaticTypeOutputPort
 from nonoha_core.port_value_type import PortValueType
-from nonoha_core.data_type import DataType
-from nonoha_core.property_description import PropertyDescription, PropertyDataType
+from nonoha_core.data_type import DataType, PropertyDataType
+from nonoha_core.node import PropertyDescription
 
 class State(Enum):
     IDLE = "idle"

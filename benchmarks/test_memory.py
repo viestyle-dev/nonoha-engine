@@ -21,7 +21,7 @@ def test_memory_load_vnf(memory_tracker):
     node_flow = NodeFlow(node_registry)
     plugin_host = PluginHost()
     runtime_config = RuntimeConfig(auto_set_process_priority=False)
-    _register_all_nodes(node_registry, plugin_host, runtime_config)
+    _register_all_nodes(node_registry, node_flow, plugin_host, runtime_config)
 
     memory_tracker.start()
 
