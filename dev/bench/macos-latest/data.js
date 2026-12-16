@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796272051195,
+  "lastUpdate": 1797425853200,
   "repoUrl": "https://github.com/viestyle-dev/nonoha-engine",
   "entries": {
     "nonoha-engine Benchmark (macos-latest)": [
@@ -707,6 +707,107 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 0.0000010593633987395758",
             "extra": "mean: 3.9522936523778527 usec\nrounds: 135594"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "fivetwothreesix@gmail.com",
+            "name": "IOE",
+            "username": "ContentsViewer"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "00aba288513814e7dde999b62df99ecb2bd4f923",
+          "message": "Read a plugin's functions in one typed place (type cleanup E5) (#8)\n\n* Read a plugin's functions in one typed place (type cleanup E5)\n\nPluginHost read a plugin module's register_nodes and finalize by name in\nfour places (hasattr/getattr) and its __name__/__file__ with getattr.\nThe functions are now read once, in _ports(), into a typed _Ports\n(register_nodes required, finalize optional), and the host keeps each\nplugin's finalize instead of the module. __name__ and __file__ are read\nas ModuleType attributes.\n\nThe getattr in _ports() stays: a plugin is a module executed at run\ntime, outside code with no static type. vars(module) would miss a\nmodule-level __getattr__ (PEP 562), and isinstance with a\nruntime-checkable Protocol narrows a module to a type it never declared.\n\nDocs: the finalize example declares the task in __init__ instead of\nhasattr(self, '_task'); the plugin test template sends input through the\nnode's input port instead of calling a private _on_input.\n\nTest: register_nodes required, finalize sync and async called once.\n\n\n* Rename _Ports to _PluginFunctions (port means a node's port here)",
+          "timestamp": "2026-12-16T21:55:15+09:00",
+          "tree_id": "2a3aaa4e79243a541240392e4bf2867c4f3e774b",
+          "url": "https://github.com/viestyle-dev/nonoha-engine/commit/00aba288513814e7dde999b62df99ecb2bd4f923"
+        },
+        "date": 1797425851365,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graphs",
+            "value": 636.1485148317457,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0006054384209923874",
+            "extra": "mean: 1.5719599695434154 msec\nrounds: 1182"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_catalog_nodes",
+            "value": 87.33179327118269,
+            "unit": "iter/sec",
+            "range": "stddev: 0.003235183705347935",
+            "extra": "mean: 11.450583602409262 msec\nrounds: 166"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_node_list",
+            "value": 550.331991258543,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000729848365997989",
+            "extra": "mean: 1.8170849884868956 msec\nrounds: 1216"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_edges",
+            "value": 474.1377725553411,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0006949345310469447",
+            "extra": "mean: 2.1090916140482787 msec\nrounds: 1324"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graph_inputs",
+            "value": 730.8290630727431,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000517599307917535",
+            "extra": "mean: 1.368309021258046 msec\nrounds: 1129"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graph_outputs",
+            "value": 474.40637887354353,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0008286715426940732",
+            "extra": "mean: 2.1078974578176095 msec\nrounds: 889"
+          },
+          {
+            "name": "benchmarks/test_graph_operations.py::test_load_benchmark_vnf",
+            "value": 119.09346010529006,
+            "unit": "iter/sec",
+            "range": "stddev: 0.003153833393227065",
+            "extra": "mean: 8.396766700001024 msec\nrounds: 10"
+          },
+          {
+            "name": "benchmarks/test_graph_operations.py::test_create_100_nodes",
+            "value": 849.775624147494,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0009920206161182139",
+            "extra": "mean: 1.176781225047745 msec\nrounds: 1573"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_f32_small",
+            "value": 464160.535864629,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000003485138124270067",
+            "extra": "mean: 2.15442701981812 usec\nrounds: 77173"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_f32_large",
+            "value": 75198.92357042515,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0000760539771480847",
+            "extra": "mean: 13.2980626918613 usec\nrounds: 103897"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_multi_value",
+            "value": 159962.8829208211,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000011816606110777877",
+            "extra": "mean: 6.251450222330532 usec\nrounds: 130430"
           }
         ]
       }
