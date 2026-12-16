@@ -105,6 +105,38 @@ def test_interact_reads_the_flow_and_exchanges_values_but_stores_nothing():
     assert Level.NONE < Level.INTERACT < Level.USE < Level.FULL
 
 
+@pytest.mark.parametrize("prefix", ["", "/mount"])
+def test_an_app_that_includes_the_api_under_a_prefix_keeps_the_levels_of_the_table(tmp_path, prefix):
+    """HTTP routes and WebSockets need the level the table gives their path in the
+    router, whatever prefix the app puts before it (anonymous here: interact)."""
+    from fastapi.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+
+    list_path = tmp_path / "access.json"
+    with editing_list(list_path) as token_list:
+        token_list.anonymous_level = Level.INTERACT
+    access = Access(list_path)
+    access.open()
+    try:
+        app = FastAPI()
+        app.include_router(generate_router(NodeFlow(NodeRegistry()), access=access), prefix=prefix)
+        base = f"{prefix}/node-flow"
+        with TestClient(app) as client:
+            assert client.get(f"{base}/graphs").status_code == 200  # interact
+            assert client.post(f"{base}/graphs/main/stop").json()["detail"]["reason"] == "token"  # full
+            # The endpoint (interact) gets past the level: an unknown graph is then not visible
+            with pytest.raises(WebSocketDisconnect) as endpoint:
+                with client.websocket_connect(f"{base}/graphs/main/endpoint/ws"):
+                    pass
+            assert endpoint.value.reason == "hidden"
+            with pytest.raises(WebSocketDisconnect) as inspector:  # use
+                with client.websocket_connect(f"{base}/graphs/main/inspector/ws"):
+                    pass
+            assert inspector.value.reason == "token"
+    finally:
+        access.close()
+
+
 # -- what a request presents -----------------------------------------------------------------------
 
 
@@ -147,6 +179,41 @@ def test_the_list_keeps_hashes_and_one_writer(tmp_path):
             access.close()
         with editing_list(path) as token_list:  # free again
             assert len(token_list.tokens) == 1
+
+    asyncio.run(run())
+
+
+def test_the_day_a_token_is_used_reaches_the_list_and_a_failed_write_is_only_logged(tmp_path, monkeypatch, caplog):
+    path = tmp_path / "access.json"
+    with editing_list(path) as token_list:
+        record, token = token_list.issue("tablet", Level.USE)
+    assert record.last_used is None
+
+    async def settle():
+        """Wait for the writes a use starts in the background (their errors come out here)."""
+        await asyncio.gather(*(asyncio.all_tasks() - {asyncio.current_task()}))
+
+    async def run():
+        access = Access(path, anonymous_level=Level.NONE)
+        access.open()
+        try:
+            assert access.client(token).level is Level.USE
+            await settle()
+            day = TokenList.read(path).tokens[0].last_used
+            assert day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)
+
+            # A write that fails is logged; the use still counts and nothing is raised
+            def refuse(*args, **kwargs):
+                raise OSError("disk full")
+
+            monkeypatch.setattr("nonoha_engine.access.replace_file", refuse)
+            access._list.tokens[0].last_used = "2000-01-01"
+            with caplog.at_level("WARNING", logger="nonoha_engine.access"):
+                assert access.client(token).level is Level.USE
+                await settle()
+            assert "could not be written: disk full" in caplog.text
+        finally:
+            access.close()
 
     asyncio.run(run())
 
