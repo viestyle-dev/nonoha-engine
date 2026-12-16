@@ -1212,9 +1212,9 @@ def test_plugin():
     if "output" in node.outputs:
         node.outputs["output"].subscribe("test", capture)
     
-    # Send test input
-    if hasattr(node, "_on_input"):
-        node._on_input([test_data])
+    # Send test input through the input port: the node's subscribed callback receives it
+    if "input" in node.inputs:
+        node.inputs["input"].dispatch([test_data])
     
     # Verify output
     print(f"Output: {output_data}")
