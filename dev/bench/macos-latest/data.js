@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797425853200,
+  "lastUpdate": 1797426524882,
   "repoUrl": "https://github.com/viestyle-dev/nonoha-engine",
   "entries": {
     "nonoha-engine Benchmark (macos-latest)": [
@@ -808,6 +808,107 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 0.000011816606110777877",
             "extra": "mean: 6.251450222330532 usec\nrounds: 130430"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "fivetwothreesix@gmail.com",
+            "name": "IOE",
+            "username": "ContentsViewer"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ece0dd4dd0ae7fcc3cc68c50283ccb554afa40eb",
+          "message": "Type the engine without blanket suppressions (E1a: settings, suppressions, upload test) (#7)\n\n* Type the engine without blanket suppressions (E1a: settings, suppressions, upload test)\n\n- pyproject.toml: [tool.pyright] standard, Python 3.11, the same settings as\n  nonoha-core; `# type: ignore` no longer counts and an unneeded suppression\n  is an error. AGENTS.md: how to run the type check.\n- Remove five `# type: ignore` lines (process_nodes.py x3, record_nodes.py\n  x2); nothing was hidden behind them.\n- files.py: O_BINARY by platform instead of getattr(os, \"O_BINARY\", 0).\n- inspector_ws.py: type the outbox items (str | dict | bytearray) and tell\n  them apart with isinstance; send_bytes of a bytearray keeps one\n  `# pyright: ignore[reportArgumentType]` with the reason on the line.\n- tests/test_data_upload.py: an uploaded file is written (201, then 200 with\n  overwrite); a text \"file\" field or no field is refused with 400 and writes\n  nothing. Guards the form check before it is retyped (E1b).\n\npyright 1.1.414 (these settings): 48 -> 47, no new diagnostic.\nTests: 323 -> 326 passed.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* inspector_ws: tell the outbox item types apart with type() is, all three\n\nThe previous commit on this branch used isinstance for str and dict and left\nbytearray to the else branch, so the third type was decided implicitly. Each\nof the three types is now tested explicitly; `type(x) is` is also about 3 ns\ncheaper than isinstance when the type does not match. Anything else that\nreaches put() raises TypeError instead of being sent as if it were a frame.\nThe one `# pyright: ignore[reportArgumentType]` is unchanged.\n\npyright 1.1.414 (E1a settings): 47 -> 47, no new diagnostic.\nTests: 326 passed.\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n\n* Add httpx to the dev dependency group\n\ntests/test_data_upload.py uses httpx, but it was only in the benchmark\ngroup. CI runs `uv sync` and `uv run pytest tests`, so test collection\nfailed with ModuleNotFoundError on all three operating systems.\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-16T22:06:17+09:00",
+          "tree_id": "7dbc0cb45bbec6d5f91e8fc24a21050f0d8aade6",
+          "url": "https://github.com/viestyle-dev/nonoha-engine/commit/ece0dd4dd0ae7fcc3cc68c50283ccb554afa40eb"
+        },
+        "date": 1797426523701,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graphs",
+            "value": 711.5928553633028,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0006388191790563106",
+            "extra": "mean: 1.4052979768739404 msec\nrounds: 1254"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_catalog_nodes",
+            "value": 117.71789041775607,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0023746821060517463",
+            "extra": "mean: 8.494885496598776 msec\nrounds: 147"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_node_list",
+            "value": 643.7439062280172,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000668911170882492",
+            "extra": "mean: 1.5534127629408505 msec\nrounds: 1333"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_edges",
+            "value": 586.5787592900432,
+            "unit": "iter/sec",
+            "range": "stddev: 0.003305889199099837",
+            "extra": "mean: 1.7048009055260287 msec\nrounds: 1122"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graph_inputs",
+            "value": 515.4186626275372,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0010721427323481401",
+            "extra": "mean: 1.9401703362895908 msec\nrounds: 1353"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graph_outputs",
+            "value": 552.5882957211014,
+            "unit": "iter/sec",
+            "range": "stddev: 0.001195992596959233",
+            "extra": "mean: 1.8096655462002638 msec\nrounds: 1342"
+          },
+          {
+            "name": "benchmarks/test_graph_operations.py::test_load_benchmark_vnf",
+            "value": 149.98359854356752,
+            "unit": "iter/sec",
+            "range": "stddev: 0.003502622535160379",
+            "extra": "mean: 6.667395700000611 msec\nrounds: 10"
+          },
+          {
+            "name": "benchmarks/test_graph_operations.py::test_create_100_nodes",
+            "value": 738.9830981905209,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0007137189706775977",
+            "extra": "mean: 1.3532109224806455 msec\nrounds: 1548"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_f32_small",
+            "value": 417558.4421819994,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000008925339483357463",
+            "extra": "mean: 2.3948743432761206 usec\nrounds: 77925"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_f32_large",
+            "value": 83599.51263121828,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000025353345624664403",
+            "extra": "mean: 11.961792222537113 usec\nrounds: 106667"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_multi_value",
+            "value": 142725.8377242466,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000035154596192648556",
+            "extra": "mean: 7.006439870628396 usec\nrounds: 131874"
           }
         ]
       }
