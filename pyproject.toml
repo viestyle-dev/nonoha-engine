@@ -64,6 +64,7 @@ filterwarnings = [
 [dependency-groups]
 dev = [
   "pytest>=8.0",
+  "httpx>=0.28",
 ]
 benchmark = [
   "pytest>=8.0",
