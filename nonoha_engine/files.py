@@ -13,7 +13,7 @@ from pathlib import Path
 # Elsewhere a replace that fails will fail again.
 _REPLACE_TRIES = 5 if sys.platform == "win32" else 1
 _REPLACE_PAUSE_S = 0.05
-_CREATE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+_CREATE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | (os.O_BINARY if sys.platform == "win32" else 0)
 
 
 def replace_file(path: Path, data: bytes, *, private: bool = False) -> None:

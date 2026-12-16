@@ -67,8 +67,8 @@ class Outbox:
 
     def __init__(self, websocket: WebSocket, limit: int = OUTBOX_LIMIT):
         self._websocket = websocket
-        self._items: deque[Any] = deque()
-        self._latest: dict[str, dict] = {}
+        self._items: deque[str | dict[str, Any] | bytearray] = deque()
+        self._latest: dict[str, dict[str, Any]] = {}
         self._ready = asyncio.Event()
         self._limit = limit
         self._close_code: int | None = None
@@ -118,8 +118,10 @@ class Outbox:
                     item = self._latest.pop(item)
                 if type(item) is dict:
                     await websocket.send_text(json.dumps(item, separators=(",", ":"), default=_json_default))
+                elif type(item) is bytearray:
+                    await websocket.send_bytes(item)  # pyright: ignore[reportArgumentType]  (a sample frame, a bytearray: starlette declares bytes; sent as it is, not copied)
                 else:
-                    await websocket.send_bytes(item)  # a sample frame (bytearray)
+                    raise TypeError(f"outbox item of type {type(item).__name__}")
         except asyncio.CancelledError:
             pass
         except Exception as e:  # connection gone; the receive loop ends the session

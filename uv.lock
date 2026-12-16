@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.11.*"
 
 [[package]]
@@ -287,6 +287,7 @@ benchmark = [
     { name = "pytest-benchmark" },
 ]
 dev = [
+    { name = "httpx" },
     { name = "pytest" },
 ]
 
@@ -314,7 +315,10 @@ benchmark = [
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-benchmark", specifier = ">=5.0" },
 ]
-dev = [{ name = "pytest", specifier = ">=8.0" }]
+dev = [
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "pytest", specifier = ">=8.0" },
+]
 
 [[package]]
 name = "numpy"
