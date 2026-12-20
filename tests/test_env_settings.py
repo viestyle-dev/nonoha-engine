@@ -145,7 +145,7 @@ def test_read_only_mode_never_changes_the_file(tmp_path, clean_env):
 
 
 class _AiNode(BaseNode):
-    PROPERTIES = {"api_key_env": {"description": "", "default_value": ""}}
+    PROPERTIES = {"api_key_env": {"description": "", "data_type": "str", "default_value": ""}}
 
     def __init__(self, name):
         super().__init__(name, "AiNode")
