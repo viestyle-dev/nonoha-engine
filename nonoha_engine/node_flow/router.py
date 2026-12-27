@@ -729,7 +729,7 @@ def generate_router(
             raise HTTPException(status_code=404, detail="Graph not found")
 
         return [
-            protocol_model.EdgeModel(source=s, target=t, valid=edge.valid)
+            protocol_model.EdgeModel(source=s, target=t, valid=edge is not None)
             for (s, t), edge in graph._edges.items()
         ]
 

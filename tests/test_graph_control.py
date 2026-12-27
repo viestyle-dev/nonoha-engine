@@ -318,10 +318,10 @@ def test_an_edge_that_cannot_be_made_is_kept_at_a_start_and_in_a_new_definition(
     looser = {**loose, "edges": [*loose["edges"], {"source": "Abs_1.gone", "target": ".out"}, {"source": ".in", "target": ".out"}]}
 
     async def scenario(flow, vnf):
-        at_start = [key for key, edge in flow.get_graph("source")._edges.items() if not edge.valid]
+        at_start = [key for key, edge in flow.get_graph("source")._edges.items() if edge is None]
         looked_at = await flow.put_graph_definition("source", looser, base_revision=flow.revision_of("source"), validate_only=True)
         put = await flow.put_graph_definition("source", looser, base_revision=flow.revision_of("source"))
-        after = [key for key, edge in flow.get_graph("source")._edges.items() if not edge.valid]
+        after = [key for key, edge in flow.get_graph("source")._edges.items() if edge is None]
         return at_start, looked_at["invalid_edges"], put, after, through_source(flow, -1.0), definition_on_disk(vnf, "source")["edges"]
 
     at_start, looked_at, put, after, value, on_disk = run(scenario, tmp_path, startup=["source"], graphs={"source": loose})
@@ -334,6 +334,27 @@ def test_an_edge_that_cannot_be_made_is_kept_at_a_start_and_in_a_new_definition(
     assert value == 1.0 and on_disk == loose["edges"]
     assert "Abs_1.gone -> .out stored as invalid: 'gone' is not there" in caplog.text
     assert ".in -> .out: an input of the graph" in caplog.text
+
+
+def test_the_edges_route_tells_a_kept_invalid_edge_from_a_working_one(tmp_path):
+    """GET /node-flow/graphs/{name}/edges: an edge kept without a record (None) is valid False."""
+    import httpx
+    from fastapi import FastAPI
+
+    from nonoha_engine.node_flow.router import generate_router
+
+    loose = {**SOURCE, "edges": [*SOURCE["edges"], {"source": "Abs_1.gone", "target": ".out"}]}
+
+    async def scenario(flow, vnf):
+        app = FastAPI()
+        app.include_router(generate_router(flow))
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://engine") as client:
+            answer = await client.get("/node-flow/graphs/source/edges")
+        return answer.status_code, {(e["source"], e["target"]): e["valid"] for e in answer.json()}
+
+    status, valid = run(scenario, tmp_path, startup=["source"], graphs={"source": loose})
+    assert status == 200 and len(valid) == len(loose["edges"])
+    assert [edge for edge, ok in valid.items() if not ok] == [("Abs_1.gone", ".out")]
 
 
 def test_an_edge_from_an_input_of_the_graph_to_an_output_of_it_is_left_out_of_the_definition(tmp_path):

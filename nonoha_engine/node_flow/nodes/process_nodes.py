@@ -556,7 +556,7 @@ class ProcessNode(BaseNode):
         if policy not in ("none", "on_failure", "always"):
             policy = "none"
         self._supervisor.set_config(
-            restart_policy=policy,  # type: ignore[arg-type]
+            restart_policy=policy,
             restart_delay=float(self.properties.get("restart_delay", 1.0)),
             max_restarts=int(self.properties.get("max_restarts", 0)),
             stop_timeout=float(self.properties.get("stop_timeout", 5.0)),
@@ -612,12 +612,12 @@ class ProcessNode(BaseNode):
             self.parent_graph.flush_outputs()
 
     def _dispatch_stdout(self, line: str):
-        self._output_stdout.dispatch([np.array([line], dtype=np.dtypes.StringDType())])  # type: ignore
+        self._output_stdout.dispatch([np.array([line], dtype=np.dtypes.StringDType())])
         if self.parent_graph is not None:
             self.parent_graph.flush_outputs()
 
     def _dispatch_stderr(self, line: str):
-        self._output_stderr.dispatch([np.array([line], dtype=np.dtypes.StringDType())])  # type: ignore
+        self._output_stderr.dispatch([np.array([line], dtype=np.dtypes.StringDType())])
         if self.parent_graph is not None:
             self.parent_graph.flush_outputs()
 

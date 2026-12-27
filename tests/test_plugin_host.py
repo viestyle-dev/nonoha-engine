@@ -1,5 +1,6 @@
 """PluginHost: where plugins and their static files are found."""
 
+import asyncio
 import json
 import logging
 import sys
@@ -86,6 +87,38 @@ def test_a_folder_copy_of_a_built_in_plugin_is_skipped(tmp_path, monkeypatch, ca
     assert "built into this app" in caplog.text
     assert "Failed to load plugin" not in caplog.text
     sys.modules.pop("twin_nodes", None)
+
+
+def test_register_nodes_and_finalize_are_called_as_the_plugin_offers_them(tmp_path, caplog):
+    """register_nodes is required (a module without it is not loaded); finalize is
+    optional, sync or async, and called once when the host finalizes."""
+    plugins = tmp_path / "plugins"
+    log = tmp_path / "finalized.txt"
+    bodies = {
+        "sync-nodes": f"def finalize():\n    open({str(log)!r}, 'a', encoding='utf-8').write('sync\\n')\n",
+        "async-nodes": f"async def finalize():\n    open({str(log)!r}, 'a', encoding='utf-8').write('async\\n')\n",
+        "plain-nodes": "",
+    }
+    for name, body in bodies.items():
+        module = write_plugin(plugins, name, name.split("-")[0].title(), static=False)
+        with open(plugins / name / module / "__init__.py", "a", encoding="utf-8") as f:
+            f.write(body)
+    bare = plugins / "bare-nodes" / "bare_nodes"
+    bare.mkdir(parents=True)
+    (bare / "__init__.py").write_text("VALUE = 1\n", encoding="utf-8")
+    manifest(plugins, *bodies, "bare-nodes")
+
+    registry = NodeRegistry()
+    host = PluginHost()
+    with caplog.at_level(logging.WARNING):
+        host.load_plugins(plugins, registry)
+    assert host.get_loaded_plugins() == list(bodies)
+    assert {"Sync", "Async", "Plain"} <= set(registry.node_definitions)
+    assert "register_nodes function not found in plugin: bare-nodes" in caplog.text
+
+    asyncio.run(host.finalize())
+    assert log.read_text(encoding="utf-8").split() == ["sync", "async"]
+    assert host.get_loaded_plugins() == []
 
 
 def test_plugins_default_to_the_engine_root(tmp_path):

@@ -625,7 +625,7 @@ class ReplayNode(BaseNode):
                     case DataType.Float64:
                         value_array = np.array(column_data, dtype=np.float64)
                     case DataType.String:
-                        value_array = np.array(column_data, dtype=np.dtypes.StringDType)  # type: ignore
+                        value_array = np.array(column_data, dtype=np.dtypes.StringDType)
                     case _:
                         logger.warning(f"Unsupported data type: {value_type.data_type}")
                         return []
@@ -869,7 +869,7 @@ class RotatingRecordNode(BaseNode):
 
     def _dispatch_current_file(self, filename: str):
         self._output_current_file.dispatch(
-            [np.array([filename], dtype=np.dtypes.StringDType())] # type: ignore
+            [np.array([filename], dtype=np.dtypes.StringDType())]
         )
         if self.parent_graph is not None:
             self.parent_graph.flush_outputs()

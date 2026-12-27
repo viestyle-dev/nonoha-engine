@@ -6,14 +6,33 @@ import importlib.util
 import sys
 import json
 import asyncio
-from typing import Dict, List, Any, Optional, Tuple
+from types import ModuleType
+from typing import Callable, Dict, List, Any, NamedTuple, Optional, Tuple
 
 from nonoha_core.node_registry import NodeRegistry
 
 logger = logging.getLogger(__name__)
 
 
-def _package_static_dir(module: Any) -> Optional[Path]:
+class _PluginFunctions(NamedTuple):
+    """What a plugin module offers (docs/plugin-system: register_nodes is required, finalize is optional)."""
+
+    register_nodes: Optional[Callable[[NodeRegistry], None]]
+    finalize: Optional[Callable[[], Any]]
+
+
+def _plugin_functions(module: ModuleType) -> _PluginFunctions:
+    """The one place a plugin's functions are read by name: the plugin is
+    outside code (a module executed at run time, which has no static type),
+    so its functions are taken here, once, and typed. ``vars(module)`` would
+    miss what a module offers through a module-level ``__getattr__`` (PEP
+    562), and ``isinstance`` with a runtime-checkable Protocol narrows the
+    module to a type it was never declared as (and misses them too from
+    Python 3.12)."""
+    return _PluginFunctions(getattr(module, "register_nodes", None), getattr(module, "finalize", None))
+
+
+def _package_static_dir(module: ModuleType) -> Optional[Path]:
     """The ``static/`` folder inside a plugin's package (package data), when
     it is a real folder: the same rule wherever the package was loaded from
     (a plugin folder, site-packages, an app's bundle)."""
@@ -22,7 +41,7 @@ def _package_static_dir(module: Any) -> Optional[Path]:
     except Exception:
         root = None
     if not isinstance(root, Path):
-        module_file = getattr(module, "__file__", None)
+        module_file = module.__file__
         root = Path(module_file).parent if module_file else None
     if root is None:
         return None
@@ -37,7 +56,7 @@ class PluginHost:
     """
 
     def __init__(self):
-        self._loaded_plugins: Dict[str, Any] = {}  # plugin_name -> module
+        self._loaded_plugins: Dict[str, Optional[Callable[[], Any]]] = {}  # plugin_name -> its finalize, when it has one
         self._plugin_configs: List[Dict[str, Any]] = []
         # Static folders (opaque to the engine): <package>/static, the
         # plugin's package data, for built-in and folder plugins alike
@@ -166,7 +185,7 @@ class PluginHost:
             logger.error(f"Failed to process manifest.json: {e}")
             return
 
-    def _load_builtin_plugin(self, module: Any, registry: NodeRegistry) -> None:
+    def _load_builtin_plugin(self, module: ModuleType, registry: NodeRegistry) -> None:
         """
         Load a builtin plugin from an already imported module.
 
@@ -176,19 +195,20 @@ class PluginHost:
         """
         try:
             # Get module name for logging
-            plugin_name = getattr(module, "__name__", str(module))
+            plugin_name = module.__name__
 
             # Call register_nodes function if it exists
-            if hasattr(module, "register_nodes"):
-                module.register_nodes(registry)
+            plugin_functions = _plugin_functions(module)
+            if plugin_functions.register_nodes is not None:
+                plugin_functions.register_nodes(registry)
 
                 # Store loaded plugin for lifecycle management
-                self._loaded_plugins[plugin_name] = module
+                self._loaded_plugins[plugin_name] = plugin_functions.finalize
 
                 plugin_id = plugin_name.split(".")[0]
                 static_dir = _package_static_dir(module)
                 version = None
-                module_file = getattr(module, "__file__", None)
+                module_file = module.__file__
                 if module_file:
                     source_root = Path(module_file).resolve().parent.parent
                     # Installed from its plugin folder (a pyproject.toml next
@@ -211,7 +231,7 @@ class PluginHost:
                 )
 
         except Exception as e:
-            plugin_name = getattr(module, "__name__", str(module))
+            plugin_name = module.__name__
             logger.error(
                 f"Failed to load builtin plugin {plugin_name}: {e}", exc_info=True
             )
@@ -257,16 +277,17 @@ class PluginHost:
             spec.loader.exec_module(module)
 
             # Call register_nodes function
-            if not hasattr(module, "register_nodes"):
+            plugin_functions = _plugin_functions(module)
+            if plugin_functions.register_nodes is None:
                 logger.warning(
                     f"register_nodes function not found in plugin: {plugin_name}"
                 )
                 return
 
-            module.register_nodes(registry)
+            plugin_functions.register_nodes(registry)
 
             # Store loaded plugin for lifecycle management
-            self._loaded_plugins[plugin_name] = module
+            self._loaded_plugins[plugin_name] = plugin_functions.finalize
             self._record(
                 module_folder_name,
                 plugin_name,
@@ -288,10 +309,8 @@ class PluginHost:
         """
         logger.info("Finalizing plugins...")
 
-        for plugin_name, module in self._loaded_plugins.items():
-            if hasattr(module, "finalize"):
-                finalize_func = getattr(module, "finalize")
-
+        for plugin_name, finalize_func in self._loaded_plugins.items():
+            if finalize_func is not None:
                 try:
                     # Check if it's a coroutine function (async)
                     if asyncio.iscoroutinefunction(finalize_func):

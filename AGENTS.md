@@ -21,6 +21,10 @@ uv sync
 # Run tests (as CI does: a text open() without encoding="utf-8" fails)
 PYTHONWARNDEFAULTENCODING=1 uv run pytest tests -s
 
+# Type check (settings in pyproject.toml [tool.pyright]: `# type: ignore` does not
+# count; a needed suppression is `# pyright: ignore[rule]` with the reason on the line)
+uv run npx --yes pyright@1.1.414
+
 # Generate node catalog (JSON)
 uv run main.py catalog
 ```

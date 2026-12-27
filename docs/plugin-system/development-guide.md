@@ -590,11 +590,16 @@ def finalize(self):
 ```
 
 #### Issue: Async operations not stopping
-**Solution**: Cancel async tasks in `finalize()`:
+**Solution**: Declare the task in `__init__()` and cancel it in `finalize()`:
 ```python
+def __init__(self, name: str):
+    super().__init__(name, "MyNode")
+    self._task: asyncio.Task | None = None  # started in activate()
+
 def finalize(self):
-    if hasattr(self, '_task') and self._task:
+    if self._task is not None:
         self._task.cancel()
+        self._task = None
 ```
 
 #### Issue: The engine stalls while a graph is stopped
