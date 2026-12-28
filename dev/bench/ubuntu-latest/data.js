@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797426434159,
+  "lastUpdate": 1798478929364,
   "repoUrl": "https://github.com/viestyle-dev/nonoha-engine",
   "entries": {
     "nonoha-engine Benchmark (ubuntu-latest)": [
@@ -909,6 +909,107 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 4.167463853860747e-7",
             "extra": "mean: 3.973826314661131 usec\nrounds: 135852"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "fivetwothreesix@gmail.com",
+            "name": "IOE",
+            "username": "ContentsViewer"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "11691920dd068701312fd53126d9fc60133520ca",
+          "message": "Merge pull request #10 from viestyle-dev/feature/blas-threads\n\nFeature/blas threads",
+          "timestamp": "2026-12-29T02:27:32+09:00",
+          "tree_id": "36128cdd1eff01fa82d90e0cbc53d1208f351c49",
+          "url": "https://github.com/viestyle-dev/nonoha-engine/commit/11691920dd068701312fd53126d9fc60133520ca"
+        },
+        "date": 1798478928099,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graphs",
+            "value": 1309.107046744571,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00006417172285091497",
+            "extra": "mean: 763.879472260695 usec\nrounds: 1442"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_catalog_nodes",
+            "value": 140.32810400460724,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0001930906131248434",
+            "extra": "mean: 7.126156282758357 msec\nrounds: 145"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_node_list",
+            "value": 1270.3514409739385,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00004813735206690301",
+            "extra": "mean: 787.1837412435502 usec\nrounds: 1399"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_edges",
+            "value": 1173.650741943482,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0000456632963101386",
+            "extra": "mean: 852.0422339137036 usec\nrounds: 1321"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graph_inputs",
+            "value": 1161.5536963852346,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00013299564423926034",
+            "extra": "mean: 860.9158604651759 usec\nrounds: 1290"
+          },
+          {
+            "name": "benchmarks/test_api_throughput.py::test_get_graph_outputs",
+            "value": 1210.5033876245047,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00004937587243371821",
+            "extra": "mean: 826.1026034486387 usec\nrounds: 1334"
+          },
+          {
+            "name": "benchmarks/test_graph_operations.py::test_load_benchmark_vnf",
+            "value": 199.31162945283737,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000287006753826311",
+            "extra": "mean: 5.017268700001409 msec\nrounds: 10"
+          },
+          {
+            "name": "benchmarks/test_graph_operations.py::test_create_100_nodes",
+            "value": 1108.2159513705265,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000018736034802675263",
+            "extra": "mean: 902.351205794596 usec\nrounds: 1346"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_f32_small",
+            "value": 671701.4683010812,
+            "unit": "iter/sec",
+            "range": "stddev: 3.0707036831750423e-7",
+            "extra": "mean: 1.488756608689988 usec\nrounds: 76354"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_f32_large",
+            "value": 235648.90579443861,
+            "unit": "iter/sec",
+            "range": "stddev: 5.178278965988785e-7",
+            "extra": "mean: 4.243601287384379 usec\nrounds: 128866"
+          },
+          {
+            "name": "benchmarks/test_serialization_roundtrip.py::test_roundtrip_multi_value",
+            "value": 230922.01891528245,
+            "unit": "iter/sec",
+            "range": "stddev: 6.612526661640621e-7",
+            "extra": "mean: 4.330466209750515 usec\nrounds: 132997"
           }
         ]
       }
