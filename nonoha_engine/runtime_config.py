@@ -47,3 +47,11 @@ class RuntimeConfig:
     # Whether plugins outside the program are loaded (<app_dir>/plugins,
     # --plugins); False refuses --plugins, also for subcommands.
     external_plugins: bool = True
+    # OPENBLAS_NUM_THREADS the engine puts before numpy, scipy and the
+    # plugins load (their Linux and Windows wheels carry OpenBLAS; macOS uses
+    # Accelerate). --openblas-num-threads overrides it. None: what the person
+    # set in the OS environment (OPENBLAS_NUM_THREADS, GOTO_NUM_THREADS,
+    # OMP_NUM_THREADS), else 1. A library loaded before run() keeps its own
+    # count (openblas_num_threads.py). More than 1 helps large products
+    # only; small ones every block fill all cores for no speed.
+    openblas_num_threads: int | None = None

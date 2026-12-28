@@ -1,13 +1,14 @@
-from pathlib import Path
-import logging
+import asyncio
 import importlib
 import importlib.resources
 import importlib.util
-import sys
 import json
-import asyncio
+import logging
+import sys
+from collections.abc import Callable
+from pathlib import Path
 from types import ModuleType
-from typing import Callable, Dict, List, Any, NamedTuple, Optional, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from nonoha_core.node_registry import NodeRegistry
 
@@ -17,8 +18,8 @@ logger = logging.getLogger(__name__)
 class _PluginFunctions(NamedTuple):
     """What a plugin module offers (docs/plugin-system: register_nodes is required, finalize is optional)."""
 
-    register_nodes: Optional[Callable[[NodeRegistry], None]]
-    finalize: Optional[Callable[[], Any]]
+    register_nodes: Callable[[NodeRegistry], None] | None
+    finalize: Callable[[], Any] | None
 
 
 def _plugin_functions(module: ModuleType) -> _PluginFunctions:
@@ -32,7 +33,7 @@ def _plugin_functions(module: ModuleType) -> _PluginFunctions:
     return _PluginFunctions(getattr(module, "register_nodes", None), getattr(module, "finalize", None))
 
 
-def _package_static_dir(module: ModuleType) -> Optional[Path]:
+def _package_static_dir(module: ModuleType) -> Path | None:
     """The ``static/`` folder inside a plugin's package (package data), when
     it is a real folder: the same rule wherever the package was loaded from
     (a plugin folder, site-packages, an app's bundle)."""
@@ -56,13 +57,13 @@ class PluginHost:
     """
 
     def __init__(self):
-        self._loaded_plugins: Dict[str, Optional[Callable[[], Any]]] = {}  # plugin_name -> its finalize, when it has one
+        self._loaded_plugins: Dict[str, Callable[[], Any] | None] = {}  # plugin_name -> its finalize, when it has one
         self._plugin_configs: List[Dict[str, Any]] = []
         # Static folders (opaque to the engine): <package>/static, the
         # plugin's package data, for built-in and folder plugins alike
         self._plugin_info: Dict[str, Dict[str, Any]] = {}  # id -> info
 
-    def _record(self, plugin_id: str, name: str, builtin: bool, version: Optional[str], static_dir: Optional[Path]) -> None:
+    def _record(self, plugin_id: str, name: str, builtin: bool, version: str | None, static_dir: Path | None) -> None:
         static = static_dir if static_dir is not None and static_dir.is_dir() else None
         self._plugin_info[plugin_id] = {
             "id": plugin_id,
@@ -73,7 +74,7 @@ class PluginHost:
         }
 
     @staticmethod
-    def _read_version(pyproject: Path) -> Optional[str]:
+    def _read_version(pyproject: Path) -> str | None:
         try:
             import tomllib
 

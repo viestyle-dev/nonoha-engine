@@ -145,7 +145,7 @@ def test_read_only_mode_never_changes_the_file(tmp_path, clean_env):
 
 
 class _AiNode(BaseNode):
-    PROPERTIES = {"api_key_env": {"description": "", "default_value": ""}}
+    PROPERTIES = {"api_key_env": {"description": "", "data_type": "str", "default_value": ""}}
 
     def __init__(self, name):
         super().__init__(name, "AiNode")
@@ -358,7 +358,7 @@ def test_engine_env_endpoints(tmp_path, clean_env):
 
     import uvicorn
 
-    import nonoha_engine
+    import nonoha_engine.server
     from nonoha_core.node_registry import NodeRegistry
     from nonoha_engine.node_flow.node_flow import NodeFlow
     from nonoha_engine.plugin_management.plugin_host import PluginHost
@@ -384,7 +384,7 @@ def test_engine_env_endpoints(tmp_path, clean_env):
             registry = NodeRegistry()
             flow = NodeFlow(registry)
             flow.readonly = True
-            app, _, _ = await nonoha_engine._generate_app(
+            app, _, _ = await nonoha_engine.server._generate_app(
                 registry, flow, engine_root, vnf, PluginHost(), RuntimeConfig(),
                 tmp_path / "plugins", editor_html_path=None, env_settings=settings,
             )

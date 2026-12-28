@@ -15,7 +15,7 @@ BENCHMARK_VNF = pathlib.Path(__file__).resolve().parent / "fixtures" / "bench.vn
 
 def test_memory_load_vnf(memory_tracker):
     """Peak memory when loading the benchmark VNF."""
-    from nonoha_engine import _register_all_nodes
+    from nonoha_engine.server import _register_all_nodes
 
     node_registry = NodeRegistry()
     node_flow = NodeFlow(node_registry)

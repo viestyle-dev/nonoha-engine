@@ -18,7 +18,7 @@ from websockets.sync.client import connect
 from nonoha_core.inspection import decode_header
 from nonoha_core.node_registry import NodeRegistry
 
-import nonoha_engine
+import nonoha_engine.server
 from nonoha_engine.node_flow.node_flow import NodeFlow
 from nonoha_engine.plugin_management.plugin_host import PluginHost
 from nonoha_engine.runtime_config import RuntimeConfig
@@ -48,7 +48,7 @@ def start_server(tmp_path, inspector_enabled=True):
             registry = NodeRegistry()
             flow = NodeFlow(registry)
             flow.readonly = True
-            app, _, _ = await nonoha_engine._generate_app(
+            app, _, _ = await nonoha_engine.server._generate_app(
                 registry, flow, ENGINE_ROOT, vnf, PluginHost(), RuntimeConfig(),
                 plugins, editor_html_path=None, inspector_enabled=inspector_enabled,
             )
