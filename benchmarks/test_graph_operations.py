@@ -15,7 +15,7 @@ BENCHMARK_VNF = pathlib.Path(__file__).resolve().parent / "fixtures" / "bench.vn
 
 def test_load_benchmark_vnf(benchmark):
     """Load the benchmark VNF from disk."""
-    from nonoha_engine import _register_all_nodes
+    from nonoha_engine.server import _register_all_nodes
 
     def do_load():
         node_registry = NodeRegistry()

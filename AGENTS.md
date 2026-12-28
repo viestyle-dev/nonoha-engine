@@ -283,13 +283,20 @@ class MyApiNode(BaseNode):
   settings (proxy, certificates, `OMP_NUM_THREADS`) belong in the OS
   environment or `.env` by hand. Settings read when numpy loads must be set
   in the OS environment.
-- OpenBLAS threads (numpy and scipy on Linux, Raspberry Pi and Windows;
-  macOS uses Accelerate): one, so a small matrix product every block does
-  not fill every core. `--blas-threads N` (`RuntimeConfig.blas_threads`)
-  changes it while the engine starts, else a count the person set in the OS
-  environment (`OPENBLAS_NUM_THREADS`, `GOTO_NUM_THREADS`,
-  `OMP_NUM_THREADS`) is kept. A `.env` does not set it. More than one helps
-  large products only (`nonoha_engine/blas_threads.py`).
+- `OPENBLAS_NUM_THREADS`: the engine puts 1 before numpy, scipy and the
+  plugins load, so a small matrix product every block does not fill every
+  core (the Linux, Raspberry Pi and Windows wheels carry OpenBLAS; macOS uses
+  Accelerate). `--openblas-num-threads N`, then
+  `RuntimeConfig.openblas_num_threads`, then a count the person set in the OS
+  environment (`OPENBLAS_NUM_THREADS`, `GOTO_NUM_THREADS`, `OMP_NUM_THREADS`)
+  decide it instead. The engine only puts the variable; every OpenBLAS that
+  loads afterwards reads it, whichever library carries it. It is not a
+  promise: a library loaded before `run()` (a `src/main.py` importing numpy
+  first) keeps its own count (the log warns when numpy was loaded), and a
+  `.env` does not set it. So `import nonoha_engine` loads no numpy; the
+  server (`nonoha_engine/server.py`) is imported by `run()` after the count
+  is put. More than one helps large products only
+  (`nonoha_engine/openblas_num_threads.py`).
 
 ### Per-machine property values
 

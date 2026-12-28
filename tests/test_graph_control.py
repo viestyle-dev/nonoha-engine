@@ -1012,7 +1012,7 @@ def start_server(tmp_path):
 
     import uvicorn
 
-    import nonoha_engine
+    import nonoha_engine.server
     from nonoha_engine.plugin_management.plugin_host import PluginHost
     from nonoha_engine.runtime_config import RuntimeConfig
 
@@ -1026,7 +1026,7 @@ def start_server(tmp_path):
 
         async def main():
             registry = NodeRegistry()
-            app, _, _ = await nonoha_engine._generate_app(
+            app, _, _ = await nonoha_engine.server._generate_app(
                 registry, NodeFlow(registry), pathlib.Path(nonoha_engine.__file__).parents[1], vnf, PluginHost(),
                 RuntimeConfig(), None, editor_html_path=None,
             )

@@ -102,7 +102,8 @@ Options:
   --env-file PATH       The .env file with this deployment's environment values
   --access-file PATH    The token list (who may use the engine; see AGENTS.md "Access")
   --anonymous-level L   What a client without a token may do: none, interact, use or full (never more than the program allows)
-  --blas-threads N      Threads OpenBLAS may use for numpy and scipy (Linux, Windows; default: RuntimeConfig.blas_threads, else OPENBLAS_NUM_THREADS, else 1)
+  --openblas-num-threads N
+                        OPENBLAS_NUM_THREADS put before numpy loads (default: RuntimeConfig.openblas_num_threads, else the OS environment, else 1)
   --log-level LEVEL     Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
   --debug-save-log      Save logs to file for debugging
   --version             Show version information

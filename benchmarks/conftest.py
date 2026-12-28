@@ -22,7 +22,7 @@ BENCHMARK_VNF = pathlib.Path(__file__).resolve().parent / "fixtures" / "bench.vn
 
 def _build_app_sync() -> tuple[FastAPI, NodeFlow]:
     """Build app synchronously for session-scoped fixture."""
-    from nonoha_engine import _register_all_nodes
+    from nonoha_engine.server import _register_all_nodes
 
     node_registry = NodeRegistry()
     node_flow = NodeFlow(node_registry)

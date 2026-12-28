@@ -10,7 +10,7 @@ import pytest
 
 from nonoha_core.node_registry import NodeRegistry
 
-from nonoha_engine import _engine_root, _plugins_path
+from nonoha_engine.server import _engine_root, _plugins_path
 from nonoha_engine.plugin_management.plugin_host import PluginHost, _package_static_dir
 from nonoha_engine.runtime_config import RuntimeConfig
 
