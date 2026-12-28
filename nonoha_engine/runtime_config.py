@@ -47,3 +47,9 @@ class RuntimeConfig:
     # Whether plugins outside the program are loaded (<app_dir>/plugins,
     # --plugins); False refuses --plugins, also for subcommands.
     external_plugins: bool = True
+    # Threads OpenBLAS may use (numpy and scipy on Linux and Windows; macOS
+    # uses Accelerate). --blas-threads overrides it. None: what the person set
+    # in the OS environment (OPENBLAS_NUM_THREADS, GOTO_NUM_THREADS,
+    # OMP_NUM_THREADS), else 1. More than 1 helps large products only; small
+    # ones every block fill all cores for no speed (blas_threads.py).
+    blas_threads: int | None = None

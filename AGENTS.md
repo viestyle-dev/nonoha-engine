@@ -283,6 +283,13 @@ class MyApiNode(BaseNode):
   settings (proxy, certificates, `OMP_NUM_THREADS`) belong in the OS
   environment or `.env` by hand. Settings read when numpy loads must be set
   in the OS environment.
+- OpenBLAS threads (numpy and scipy on Linux, Raspberry Pi and Windows;
+  macOS uses Accelerate): one, so a small matrix product every block does
+  not fill every core. `--blas-threads N` (`RuntimeConfig.blas_threads`)
+  changes it while the engine starts, else a count the person set in the OS
+  environment (`OPENBLAS_NUM_THREADS`, `GOTO_NUM_THREADS`,
+  `OMP_NUM_THREADS`) is kept. A `.env` does not set it. More than one helps
+  large products only (`nonoha_engine/blas_threads.py`).
 
 ### Per-machine property values
 

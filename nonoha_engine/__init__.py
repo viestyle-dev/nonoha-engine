@@ -19,6 +19,11 @@ import threading
 import queue
 import signal
 
+# Before numpy loads (nonoha_core imports it): OpenBLAS starts with one
+# thread unless the person set a count (blas_threads.py says why)
+from . import blas_threads
+blas_threads.put_default_before_numpy()
+
 from nonoha_core.node_registry import NodeRegistry
 import nonoha_core.nodes
 import sci_nodes
@@ -478,6 +483,13 @@ def stdin_monitor(command_queue: queue.Queue, shutdown_event: threading.Event):
     logging.info("Stdin monitor thread exiting")
 
 
+def _blas_thread_count(text: str) -> int:
+    try:
+        return blas_threads.parse_count(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
 async def main(runtime_config: RuntimeConfig):
     # Set up signal handler to convert SIGINT to graceful shutdown
     shutdown_event_signal = asyncio.Event()
@@ -626,6 +638,16 @@ async def main(runtime_config: RuntimeConfig):
         dest="access_file",
     )
 
+    parser.add_argument(
+        "--blas-threads",
+        type=_blas_thread_count,
+        default=None,
+        metavar="N",
+        help="Threads OpenBLAS may use for numpy and scipy (Linux and Windows wheels; macOS uses Accelerate). "
+        "Default: RuntimeConfig.blas_threads, else OPENBLAS_NUM_THREADS / GOTO_NUM_THREADS / OMP_NUM_THREADS, else 1",
+        dest="blas_threads",
+    )
+
     subparsers = parser.add_subparsers(dest="subparser")
 
     access_parser = subparsers.add_parser(
@@ -734,6 +756,8 @@ async def main(runtime_config: RuntimeConfig):
     # print(sys.getrecursionlimit())
 
     logging.info(f"Process ID: {os.getpid()}")
+
+    blas_threads.apply_and_log(args.blas_threads, runtime_config.blas_threads)
 
     # Environment values: the .env goes into os.environ now, once, before
     # plugins load and before any thread starts (setenv is not thread-safe).
