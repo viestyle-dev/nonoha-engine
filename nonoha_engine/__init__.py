@@ -12,7 +12,7 @@ import sys
 from . import arguments, openblas_num_threads
 from .runtime_config import RuntimeConfig
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 logger = logging.getLogger(__name__)
 
