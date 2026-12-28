@@ -106,7 +106,7 @@ def test_refused_value_is_warned(caplog):
 def _python(code: str, *, environ: dict[str, str]) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if k not in openblas_num_threads.PERSON_VARIABLES}
     env.update(environ)
-    return subprocess.run([sys.executable, "-c", textwrap.dedent(code)], check=False, env=env, capture_output=True, text=True, timeout=120)
+    return subprocess.run([sys.executable, "-c", textwrap.dedent(code)], check=False, env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
 
 
 def test_importing_the_engine_loads_no_numpy():
